@@ -1,17 +1,12 @@
-FROM mcr.microsoft.com/dotnet/sdk:9.0-alpine AS sdk
-RUN mkdir -p /src/Stahz
+# build
+FROM mcr.microsoft.com/dotnet/sdk:9.0 AS build
 WORKDIR /src
-COPY Strazh/Strazh.csproj Strazh/Strazh.csproj
-RUN dotnet restore /src/Strazh/Strazh.csproj
+COPY Strazh/ Strazh/
+RUN dotnet publish Strazh/Strazh.csproj -c Release -o /out
 
-FROM sdk as build
-RUN mkdir -p src
-WORKDIR /src
-COPY Strazh Strazh/
-RUN dotnet build /src/Strazh/Strazh.csproj -c Release -o /app
+# run  ← ランタイムではなく SDK を使う！（MSBuild/TFM解決のため）
+FROM mcr.microsoft.com/dotnet/sdk:9.0
 WORKDIR /app
-ENV c="neo4j:neo4j:neo4j"
-ENV t="all"
-ENV s="none"
-ENV p=""
-CMD ["sh", "-c", "dotnet Strazh.dll -c $c -t $t -s $s -p $p"]
+COPY --from=build /out/ .
+# （必要ならここで SDK 8 も追加インストールして共存させる）
+ENTRYPOINT ["dotnet","Strazh.dll"]

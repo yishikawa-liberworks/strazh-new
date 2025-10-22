@@ -1,30 +1,32 @@
-version: '3'
 services:
-
-  strazh:
-    build: .
-    image: strazh:dev
-    container_name: strazh
-    network_mode: host
-    volumes:
-      - C:\src\github\strazh\SystemUnderTest:/dest
-    environment:
-      - c=neo4j:neo4j:strazhpass
-      - p=/dest/Strazh.Tests.ProjectB/Strazh.Tests.ProjectB.csproj /dest/Strazh.Tests.ProjectA/Strazh.Tests.ProjectA.csproj
-    depends_on:
-      - neo4j
-
   neo4j:
     image: neo4j:4.2.0
     container_name: strazh_neo4j
     restart: unless-stopped
-    ports:
-      - 7474:7474
-      - 7687:7687
+    ports: ["7474:7474","7687:7687"]
     environment:
       NEO4J_AUTH: neo4j/strazhpass
       NEO4J_dbms_memory_pagecache_size: 1G
-      NEO4J_dbms.memory.heap.initial_size: 1G
+      NEO4J_dbms_memory_heap_initial__size: 1G
       NEO4J_dbms_memory_heap_max__size: 1G
-      NEO4JLABS_PLUGINS: "[\"apoc\",\"graph-data-science\"]"
-      
+      NEO4JLABS_PLUGINS: '["apoc","graph-data-science"]'
+    healthcheck:
+      # Bolt がクエリを受け付けられる状態まで待つ
+      test: ["CMD-SHELL", "cypher-shell -u neo4j -p strazhpass 'RETURN 1' || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 40s
+
+  strazh:
+    build: .
+    image: strazh:net9
+    container_name: strazh
+    network_mode: host
+    depends_on:
+      neo4j:
+        condition: service_healthy
+    volumes:
+      - ./PSTManage:/dest
+    # ★ ここがポイント：CLI 引数を明示で渡す
+    command: ["-c","neo4j:neo4j:strazhpass","-s","/dest/PSTManage.sln","-t","all"]
